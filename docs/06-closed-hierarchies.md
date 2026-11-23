@@ -37,6 +37,8 @@ public static string ToLabel(Transportation t) => t switch
 | Rule | Diagnostic | Consequence |
 |---|---|---|
 | A `closed` type is always implicitly abstract; writing `abstract` too is an **error** | `CS9384: a closed type cannot be marked abstract because it is always implicitly abstract` | `new Transportation()` never compiles, so the base is not a case any switch must handle. That is *why* the switch needs no base arm, not a special exhaustiveness rule. |
+| A `closed` type cannot be `sealed` or `static` | `CS9381: 'A2': a closed type cannot be sealed or static` | A sealed closed type could have no cases, and a static one no instances. Probed on GA `11.0.100`, 2026-11-23, with a standalone project (`closed sealed class`, `closed static class`). |
+| A class derived from a closed base must use every one of its type parameters in the base type | `CS9383: 'Constant<U>': The type parameter 'U' must be referenced in the base type 'Tree<int>' because the base type is closed.` | `class Constant<U> : Tree<int>` is refused; `class Constant2<U> : Tree2<U>` compiles. Without the rule, one closed base would have an unbounded set of unrelated cases. Same probe and date. |
 | `closed` is not valid on an interface | `CS0106: The modifier 'closed' is not valid for this item` | Classes and records only. If you want a closed interface hierarchy, the base must be a class. |
 | Modifier order matters against `partial` | `closed partial record` compiles; `partial closed record` is `CS0267` | A papercut that looks like `closed` is unsupported when you hit it. |
 | Generic bases are fine | | `closed record Box<T>` with `sealed record BoxA<T> : Box<T>` switches exhaustively. |
