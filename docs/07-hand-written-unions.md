@@ -17,7 +17,7 @@ public constructor per case type.
 | Need | Mechanism |
 |---|---|
 | Reference identity, inheritance, or a union that participates in an existing class hierarchy | **Class-based union.** Put `[Union]` on a `class` implementing `IUnion`. `null` then matches both a null *reference* and a null `Value`. |
-| Value-type cases without boxing (`union IntOrBool(int, bool)` on a hot path) | **Non-boxing access pattern.** Add `bool HasValue` and one `bool TryGetValue(out TCase)` per case. The compiler is documented to prefer `TryGetValue` over `Value` when lowering pattern matches. (The samples run; the call itself was not observed.) |
+| Value-type cases without boxing (`union IntOrBool(int, bool)` on a hot path) | **Non-boxing access pattern.** Add `bool HasValue` and one `bool TryGetValue(out TCase)` per case. The compiler prefers `TryGetValue` over `Value` when lowering pattern matches. Observed on GA, 2026-11-30 (`QArticle` `Q01`, a line printed from each member): type, constant and relational patterns call `TryGetValue` in declaration order, `is null` calls `HasValue`, and only `is object o` reads `Value`. Table on [page 12](12-a-union-tutorial-checked.md). |
 | A private constructor or factory creation (a `record class` union, say) | **`IUnionMembers` provider.** A nested `IUnionMembers` interface with `static Create(...)` factories and `Value` (plus optional `TryGetValue` / `HasValue`). The compiler generates calls **only** to members declared on that interface; a member on the union type but absent from the interface is never used. |
 
 All three of the language reference's samples compile and run unchanged on RC 1: `Shape`, the

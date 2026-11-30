@@ -1,0 +1,301 @@
+Microsoft.CodeAnalysis 5.12.0.0; LanguageVersion.Default = CSharp15; runtime 11.0.0
+
+=== D01  Implicit conversion from each case; Value holds the current case
+  no warnings, no errors
+  runs:
+    PayPal { Email = john@example.com }
+    CreditCard
+    42 EXT-1042
+
+=== D02  A non-case type is rejected: CS0029
+  error CS0029: Cannot implicitly convert type 'string' to 'PaymentMethod'   <<  PaymentMethod payment = "oops";
+
+=== D03  What the compiler generates: a struct with [Union], IUnion, one constructor per case, object? Value
+  no warnings, no errors
+  runs:
+    IsValueType True; attributes System.Runtime.CompilerServices.NullableContextAttribute, System.Runtime.CompilerServices.NullableAttribute, System.Runtime.CompilerServices.UnionAttribute
+    interfaces System.Runtime.CompilerServices.IUnion
+    constructors Void .ctor(CreditCard) | Void .ctor(PayPal) | Void .ctor(BankTransfer)
+    Value: Object; fields 1
+    Some { Value = 5 }
+
+=== P01  A switch over all cases needs no discard arm
+  no warnings, no errors
+  runs:
+    Card ending in 1111
+    3.500
+    3.70
+
+=== P02  A missing case is warning CS8509 naming 'BankTransfer'
+  warning CS8509: The switch expression does not handle all possible values of its input type (it is not exhaustive). For example, the pattern 'BankTransfer' is not covered.   <<  var name = payment switch
+  runs:
+    paypal
+
+=== P03  A type pattern unwraps; a property pattern with no type applies to the union itself
+  no warnings, no errors
+  runs:
+    True
+    True
+
+=== P04  payment is { Email: ... } is CS0117
+  error CS0117: 'PaymentMethod' does not contain a definition for 'Email'   <<  Console.WriteLine(payment is { Email: "john@example.com" });
+
+=== P05  payment is PaymentMethod is CS8121
+  error CS8121: An expression of type 'PaymentMethod' cannot be handled by a pattern of type 'PaymentMethod'.   <<  Console.WriteLine(payment is PaymentMethod);
+
+=== P06  '3 patterns don't unwrap: discard, var and not': a list pattern does not unwrap either
+  error CS8985: List patterns may not be used for a value of type 'OneOrMore<int>'. No suitable 'Length' or 'Count' property was found.   <<  Console.WriteLine(many is [1, 2]);
+  error CS0021: Cannot apply indexing with [] to an expression of type 'OneOrMore<int>'   <<  Console.WriteLine(many is [1, 2]);
+
+=== N01  The article's default sample: with a null arm it prints 'no payment method'
+  no warnings, no errors
+  runs:
+    True
+    no payment method
+
+=== N02  'When the union may be empty, it asks you to handle null': the same sample with the null arm removed
+  no warnings, no errors
+  runs:
+    local assigned default: THREW SwitchExpressionException
+    new PaymentMethod(): THREW SwitchExpressionException
+    array slot: THREW SwitchExpressionException
+    default argument: THREW SwitchExpressionException
+
+=== N03  PaymentMethod? with no null arm: the compiler does ask (the control for N02)
+  warning CS8655: The switch expression does not handle some null inputs (it is not exhaustive). For example, the pattern 'null' is not covered.   <<  static string Name(PaymentMethod? p) => p switch
+  runs:
+    paypal
+
+=== N04  For PaymentMethod?, null matches both a missing union and a union with an empty Value
+  no warnings, no errors
+  runs:
+    No payment method selected
+    No payment method selected
+    PayPal account a@b.c
+
+=== B01  The ShippingRate union body, verbatim, with its two outputs and a default rate
+  no warnings, no errors
+  runs:
+    Per kilogram: 10.0
+    Flat rate: 7.5
+    default: Unknown
+
+=== B02  The article's '_' arm with a fourth case added and not handled: no diagnostic, the new case is 'Unknown'
+  no warnings, no errors
+  runs:
+    Unknown
+
+=== B03  The same body with 'null' in place of '_': the fourth case is CS8509
+  warning CS8509: The switch expression does not handle all possible values of its input type (it is not exhaustive). For example, the pattern 'Pickup' is not covered.   <<  public string Name => this switch
+  runs:
+    THREW SwitchExpressionException: Non-exhaustive switch expression failed to match its input.
+Unmatched value was ShippingRate.
+
+=== B04  OneOrMore<T> with its AsEnumerable body, verbatim, plus a default one
+  no warnings, no errors
+  runs:
+    express
+    fragile, insured
+    0
+
+=== B05  Union body rules: state is CS9373, a non-delegating constructor CS9375
+  error CS9373: Instance fields, auto-properties or field-like events are not permitted in a 'union' declaration.   <<  public union R2(FlatRate, PerKilogram) { public int Count { get; set; } }
+  error CS9373: Instance fields, auto-properties or field-like events are not permitted in a 'union' declaration.   <<  public union R1(FlatRate, PerKilogram) { private int _count; }
+  error CS9375: A constructor declared in a 'union' declaration must have a 'this' initializer that calls a synthesized constructor or an explicitly declared constructor.   <<  public union R3(FlatRate, PerKilogram) { public R3(int a, int b) { } }
+  warning CS0169: The field 'R1._count' is never used   <<  public union R1(FlatRate, PerKilogram) { private int _count; }
+
+=== B06  Union body rules: a public single-parameter constructor
+  error CS9374: Explicitly declared public constructors with a single parameter are not permitted in a 'union' declaration.   <<  public union R4(FlatRate, PerKilogram) { public R4(string text) : this(new FlatRate(0m)) { } }
+
+=== C01  A positional switch over the closed ShipmentStatus hierarchy is exhaustive with no default arm
+  no warnings, no errors
+  runs:
+    In transit with DHL, tracking JD01
+    True
+    False
+
+=== C02  The constrained type parameter with one case left out still warns
+  warning CS8509: The switch expression does not handle all possible values of its input type (it is not exhaustive). For example, the pattern 'TStatus' is not covered.   <<  public static bool CanCancel<TStatus>(TStatus status) where TStatus : ShipmentStatus => status switch
+  runs:
+
+=== C03  'You can't combine closed with sealed, static or abstract (error CS9381)': one code or two?
+  error CS9381: 'A1': a closed type cannot be sealed or static   <<  public closed sealed class A1;
+  error CS9381: 'A2': a closed type cannot be sealed or static   <<  public closed static class A2;
+  error CS9384: 'A3': a closed type cannot be marked abstract because it is always implicitly abstract.   <<  public closed abstract class A3;
+
+=== C04  Generic closed hierarchies; an unused type parameter is CS9383
+  error CS9383: 'Constant<U>': The type parameter 'U' must be referenced in the base type 'Tree<int>' because the base type is closed.   <<  public record class Constant<U>(U Value) : Tree<int>;
+
+=== C05  A nullable closed input with no null arm
+  warning CS8655: The switch expression does not handle some null inputs (it is not exhaustive). For example, the pattern 'null' is not covered.   <<  public static string DescribeOrUnknown(ShipmentStatus? status) => status switch
+  runs:
+
+=== C06  'Closed enums are not part of C# 15': what the released compiler says to one
+  error CS0106: The modifier 'closed' is not valid for this item   <<  public closed enum ShipmentPriority
+
+=== C07  A case of a closed hierarchy that is not sealed can be derived from: the article's own Delivered
+  no warnings, no errors
+  runs:
+    True
+    Returned
+
+=== J01  OrderReference(int, string) serializes as the bare case and reads back by token type (default options)
+  no warnings, no errors
+  runs:
+    42
+    "EXT-1042"
+    True
+    True
+
+=== J02  The same two reads under JsonSerializerOptions.Web (what an ASP.NET Core body and HttpClient use)
+  no warnings, no errors
+  runs:
+    42: 42
+    "EXT-1042": THREW JsonException: JSON value type 'String' is ambiguous for union type 'OrderReference' because multiple case types can use this value type. Specify a custom type classifier to support deserialization. Path: $ | LineNumber: 0 | BytePositionInLine: 10.
+
+=== J03  The structural classifier picks the case by property names; zero or several matches throw
+  no warnings, no errors
+  runs:
+    default, {"Email"}: PayPalDetails { Email = john@example.com }
+    default, {"email"}: THREW JsonException: The custom type classifier for union type 'CustomerPayment' returned null for JSON token type 'StartObject'. Path: $ | LineNumber: 0 | BytePositionInLine: 1.
+    Web, {"email"}: PayPalDetails { Email = john@example.com }
+    Web, card: CardDetails { Number = 4111, Holder = John }
+    Web, {}: THREW JsonException: The custom type classifier for union type 'CustomerPayment' returned null for JSON token type 'StartObject'. Path: $ | LineNumber: 0 | BytePositionInLine: 1.
+    Web, both: THREW JsonException: The custom type classifier for union type 'CustomerPayment' returned null for JSON token type 'StartObject'. Path: $ | LineNumber: 0 | BytePositionInLine: 1.
+    Web, card with holder missing: CardDetails { Number = 4111, Holder =  }
+    Web, typo emial: THREW JsonException: The custom type classifier for union type 'CustomerPayment' returned null for JSON token type 'StartObject'. Path: $ | LineNumber: 0 | BytePositionInLine: 1.
+
+=== J04  A closed hierarchy with InferClosedTypePolymorphism writes $type and reads it back
+  no warnings, no errors
+  runs:
+    {"$type":"InTransit","Carrier":"DHL","TrackingNumber":"JD014600006281234567"}
+    True
+    no $type: THREW NotSupportedException: The JSON payload for polymorphic interface or abstract type 'ShipmentStatus' must specify a type discriminator. Path: $ | LineNumber: 0 | BytePositionInLine: 11.
+    $type not first: THREW NotSupportedException: The JSON payload for polymorphic interface or abstract type 'ShipmentStatus' must specify a type discriminator. Path: $ | LineNumber: 0 | BytePositionInLine: 11.
+
+=== R01  Result<TValue> becomes a union through [Union] and a nested IUnionMembers; the two-arm switch is exhaustive
+  no warnings, no errors
+  runs:
+    200 SHP-00001
+    problem with 1 error(s)
+    problem with 2 error(s)
+
+=== R02  The same type: default(Result<T>), a success holding null, ToString, and 'every union implements IUnion'
+  no warnings, no errors
+  runs:
+    ok is IUnion: False
+    interfaces: IUnionMembers, IEquatable`1
+    default(Result<T>) in the switch: THREW NullReferenceException
+    success holding null in the switch: THREW SwitchExpressionException
+    ok.ToString(): Result { IsSuccess = True, IsError = False, Errors = System.Collections.Generic.List`1[Error], Value = ShipmentResponse { Number = SHP-00001, OrderId = 1, Carrier = DHL } }
+    notFound.ToString(): THREW InvalidOperationException: Check IsSuccess or IsError before accessing the Value.
+
+=== R03  'Your existing implicit operators still win over union conversions': an operator that tags its input
+  no warnings, no errors
+  runs:
+    Wrapped { N = 5, Via = user-defined operator }
+    True
+
+=== Q01  'The compiler uses TryGetValue for type patterns and HasValue for null checks': traced
+  no warnings, no errors
+  runs:
+    switch on 12:
+        [TryGetValue(out int)]
+    12 pcs
+    switch on 2.5m:
+        [TryGetValue(out int)]
+        [TryGetValue(out decimal)]
+    2.5 kg
+    units is null:
+        [HasValue read]
+    False
+    units is not null:
+        [HasValue read]
+    True
+    weight is int:
+        [TryGetValue(out int)]
+    False
+    units is 12:
+        [TryGetValue(out int)]
+    True
+    units is > 10:
+        [TryGetValue(out int)]
+    True
+    units is object o:
+        [HasValue read]
+        [Value read]
+    True
+    default in the switch (no null arm, no warning):
+        [TryGetValue(out int)]
+        [TryGetValue(out decimal)]
+    THREW SwitchExpressionException
+
+=== Q02  Allocations: 1,000 values created and matched, generated union against the non-boxing one
+  no warnings, no errors
+  runs:
+    pointer size 8
+    generated union: 28000 B; non-boxing union: 0 B; sums equal True
+
+=== K01  A class-based union: null matches both a null reference and a null Value
+  no warnings, no errors
+  runs:
+    SHP-1 ships with DHL
+    Shipment SHP-404 not found
+    No lookup
+    No lookup
+    SHP-2 ships with UPS
+
+=== K02  Detecting a union at runtime through IUnion on a boxed value
+  no warnings, no errors
+  runs:
+    Union with PayPal john@example.com
+
+=== E01  Option 1: a closed class hierarchy mapped as TPH with a Method discriminator
+  no warnings, no errors
+  runs:
+      row: Id=1, Method=BankTransfer, CardLast4=NULL, Email=NULL, Iban=DE89
+      row: Id=2, Method=Card, CardLast4=4242, Email=NULL, Iban=NULL
+      row: Id=3, Method=PayPal, CardLast4=NULL, Email=john@example.com, Iban=NULL
+    1 Bank transfer DE89
+    2 Card **** 4242
+    3 PayPal john@example.com
+    OfType<PayPalPayment>: 1
+    Where(p => p is CardPayment): 1
+
+=== E02  Option 2: a value converter stores OrderReference(int, string) in one column
+  no warnings, no errors
+  runs:
+      row: Id=1, Reference=id:1001
+      row: Id=2, Reference=ext:EXT-1042
+    read back: Int32 1001, String EXT-1042
+    untouched after DetectChanges: Unchanged, Unchanged
+    after assigning a new reference: Modified
+      row: Id=1, Reference=ext:EXT-2
+      row: Id=2, Reference=ext:EXT-1042
+
+=== E03  The same mapping: an order whose reference was never set, an external number that starts with 'id:', and rows the converter did not write
+  no warnings, no errors
+  runs:
+    default reference: THREW DbUpdateException: Order reference has no value.
+      row: Id=1, Reference=ext:id:7
+    read back: String id:7
+    stored 'LEGACY-123' reads back as: String CY-123
+    stored 'id:12a': THREW FormatException: The input string '12a' was not in a correct format.
+
+=== E04  Filtering on the converted column: Equals against a whole union value
+  no warnings, no errors
+  runs:
+    .param set @wanted 'id:1001'  SELECT "o"."Id", "o"."Reference" FROM "Orders" AS "o" WHERE "o"."Reference" = @wanted
+    matches: 1
+
+=== E05  Filtering with ==: a union has no equality operator
+  error CS0019: Operator '==' cannot be applied to operands of type 'OrderReference' and 'OrderReference'   <<  Console.WriteLine(db.Orders.Where(o => o.Reference == wanted).Count());
+
+=== E06  'Expression trees can't contain switch expressions': the conversion written inline
+  error CS8514: An expression tree may not contain a switch expression.   <<  reference => reference switch { int id => "id:" + id, string number => "ext:" + number, null => "" },
+
+=== E07  Pattern matching on the converted union inside a query
+  no warnings, no errors
+  runs:
+    THREW InvalidOperationException: The LINQ expression 'DbSet<Order>() .Where(o => (o.Reference.Value is int))' could not be translated. Either rewrite the query in a form that can be t
+
