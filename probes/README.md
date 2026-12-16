@@ -5,6 +5,7 @@ Every claim in [`../docs`](../docs) came from one of these projects, run on **.N
 **`11.0.100-rc.2.26504.105`** on 2026-10-14 and on **`11.0.100-rc.3.26522.148`** on 2026-10-26 (output identical to RC 2 apart from GUIDs, trace ids and paths).
 **All 24 projects were re-run on GA SDK `11.0.100` / runtime `11.0.0` on 2026-11-11**,
 including conditional and RDG checks; [captured commands and results](results/ga/README.md).
+**Re-run on SDK `11.0.101` / runtime `11.0.1` on 2026-12-16: no finding changed.**
 MVC now validates union cases (400 in `QVal`); the other union findings reproduce.
 These are small, self-contained console and web projects that print what the framework did.
 Read the output, not the docs, when they disagree.
@@ -86,7 +87,7 @@ Read the output, not the docs, when they disagree.
   suppresses it on purpose, to observe the runtime behaviour behind the analyzer. Delete the file
   from `UnionWeb` to see the three `ASP0020` errors instead.
 - **Moving to a newer SDK:**
-  - Packages are pinned to GA `11.0.0`; bump them deliberately when moving versions.
+  - Packages are pinned to `11.0.1` (the GA captures used `11.0.0`); bump them deliberately when moving versions.
   - `QRoslyn` references the SDK's own Roslyn through `$(NetCoreRoot)` and `$(NETCoreSdkVersion)`,
     so it follows whatever SDK `dotnet` resolves to. The repository's `global.json` pins
     `11.0.100`, permits later patches, and excludes prerelease SDKs.

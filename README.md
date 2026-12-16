@@ -8,9 +8,15 @@ official documentation says what works. These pages record what silently does no
 diagnostic codes, exception messages and HTTP status codes quoted from the run.
 
 The probes have been re-run on **.NET 11 GA, SDK `11.0.100` / runtime `11.0.0`, on
-2026-11-11**. Packages are pinned to `11.0.0`, and `global.json` pins the GA SDK.
+2026-11-11**. `global.json` pins the GA SDK and allows its servicing patches.
 **MVC now validates union bodies**: the invalid `QVal` request returns 400, where RC 3
 returned 200. The other union findings reproduce. [Commands and captured GA output](probes/results/ga/README.md).
+**Re-run on the first servicing release, SDK `11.0.101` / runtime `11.0.1`, on 2026-12-16: no finding
+changed.** Every recorded GA command was replayed, plus `QArticle` and `QClosedRules`: each build gave
+the expected diagnostics and each run was compared with its GA capture. The only differences are the compiler build (`5.12.0-1.26569.104`), the
+order of some diagnostics, GUIDs, trace ids and the stack-overflow repeat count. Packages are
+pinned to `11.0.1`.
+
 On `net11.0` the language version defaults to `15.0`, so no `<LangVersion>preview</LangVersion>` is needed.
 
 ## The mental model in five lines
@@ -58,7 +64,7 @@ one of those four facts.
 Empty cells mean "not yet run on that build", not "still true". "Unchanged" means the probe was
 re-run and its output matched what the page says, not that every line was diffed against an RC 1
 capture. When a build changes a finding, the page gets the new result and the old one stays,
-labelled with the build it held on. Packages in `probes/` are pinned to GA (`11.0.0`).
+labelled with the build it held on. Packages in `probes/` are pinned to `11.0.1`; the GA captures were taken with `11.0.0`.
 The GA captures include all 24 projects, conditional builds and runs, warning promotion,
 the binary-replacement check, the analyzer control, and RDG builds with generated endpoint
 locations inspected. RDG fallbacks are identified in the [results](probes/results/ga/README.md).
@@ -98,7 +104,7 @@ gives the RDG build command with the one check that matters: confirm the generat
 and mentions your endpoint before trusting an RDG run.
 
 Requirements: .NET SDK `11.0.100` (the repository allows later patches through `global.json`)
-and GA packages `11.0.0`. `QEf` uses SQLite through the EF provider and needs nothing else.
+and packages `11.0.1`. `QEf` uses SQLite through the EF provider and needs nothing else.
 
 ## What this is not
 
