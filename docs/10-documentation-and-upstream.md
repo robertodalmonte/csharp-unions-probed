@@ -147,6 +147,15 @@ Not reported, because upstream already covers them:
 - union validation in Minimal APIs, fixed for RC 2 (dotnet/aspnetcore#68268, PR #68846); MVC
   validation is also verified fixed on GA, as recorded in the #64599 entry above;
 - the `record class` provider overflow (dotnet/docs#55322).
+- **Marten and Polecat** (four issues filed 2026-12-16, all from page [13](13-linq-and-marten.md)):
+  - [JasperFx/marten#6328](https://github.com/JasperFx/marten/issues/6328): with the Newtonsoft
+    serializer a union is stored, loads as the `default` union, and the next save erases it.
+  - [JasperFx/polecat#1234](https://github.com/JasperFx/polecat/issues/1234): a patch through
+    `x.Payment.Value` succeeds, adds a stray `value` property and leaves the union unchanged.
+  - [JasperFx/marten#6329](https://github.com/JasperFx/marten/issues/6329) and
+    [JasperFx/polecat#1235](https://github.com/JasperFx/polecat/issues/1235): a case that gains a
+    property hides the rows already stored. Both ask for a documented warning, and offer a narrower
+    case test as an option.
 
 ## Not compiled
 

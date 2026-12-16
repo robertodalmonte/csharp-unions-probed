@@ -20,6 +20,9 @@ refuse loudly what they cannot translate. Four things go wrong **with no excepti
 | [A patch through `.Value` writes a stray property and leaves the union unchanged](#patching) | Polecat |
 | [`!(a == b)` returns different rows on different stores](#what-the-stores-translate) | Fisher against the other two |
 
+The first three are reported: JasperFx/marten#6329 and JasperFx/polecat#1235, JasperFx/marten#6328,
+JasperFx/polecat#1234 ([10](10-documentation-and-upstream.md)).
+
 ```csharp
 public record Card(string Last4);
 public record Cash(decimal Amount);
