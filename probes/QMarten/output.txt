@@ -1,0 +1,43 @@
+runtime 11.0.1; Marten 10.3.0.0
+
+== documents
+stored JSON => card1234 {"Last4": "1234"} | card9 {"Last4": "9"} | cash10 {"Amount": 10} | cash99 {"Amount": 99} | none <null>
+Value is Card => [card1234, card9]
+!(Value is Card) => [cash10, cash99, none]
+((Card)Value).Last4 == "1234" => [card1234]
+((Card)Value).Last4 != "1234" => [card9]
+!(((Card)Value).Last4 == "1234") => [card9, cash10, cash99, none]
+(Value as Cash).Amount > 50 => [cash99]
+Value == null => [none]
+Maybe.Value.Value is Card => [card1234]
+cash, ordered by Amount descending => cash99,cash10
+
+== refused
+Value is string (not a case) => BadLinqExpressionException: Marten cannot translate '(x.Payment.Value Is String)' to SQL: string is not a case of Payment, whose cases are Card, Cash. See https://martendb.io/errors/bad-linq-expression-exception
+Lines.Any(l => l.Payment.Value is Card) => BadLinqExpressionException: Marten cannot translate the union member Line.Payment inside a child collection predicate, which Marten may render as JSONPath or containment where the union's case cannot be tested. Query the union on the document itself, or materialize the query and test the case in memory. See https://martendb.io/errors/bad-linq-expression-exception
+GroupBy(Payment) => BadLinqExpressionException: Marten cannot translate 'x.Payment' as a GroupBy() key: a union is stored as its active case, whichever that is, so it has no one value SQL can sort or group by. Use a member of a case (((Case)x.Member.Value).Name), or a primitive case cast to its type.
+
+== overlapping shapes: Deposited(Amount), Withdrawn(Amount, Reason)
+no classifier: write => written
+no classifier: read => JsonException: JSON value type 'Object' is ambiguous for union type 'Movement' because multiple case types can use this value type. Specify a custom type classifier to support deserialization. Path: $.Move | LineNumber: 0 | BytePositionInLine: 56.
+structural classifier: write => NotSupportedException: The JsonUnionTypeStructuralClassifier cannot classify union type 'CheckedMovement' because the case type 'Deposited' can never be selected uniquely. The case type 'Withdrawn' recognizes every property name recognized by 'Deposited' and has no stricter required-property or unmapped-member constraints.
+
+== two data-less cases
+write => written
+Value is NotRequired => BadLinqExpressionException: Marten cannot translate '(x.Approval.Value Is NotRequired)' to SQL: a stored Pending can look exactly like a NotRequired: neither case always writes a property the other never writes (a nullable property can be left out when it is null). System.Text.Json writes a union as its bare case with no discriminator, so the stored JSON is all there is to tell Approval's cases apart. Give the case types distinct property names (or a discriminator property of their own), or materialize the query and test the case in memory. See https://martendb.io/errors/bad-linq-expression-exception
+
+== a case gains a property: V1 writes Card(Last4), later versions read the same table
+V2 Card(Last4, string Holder), loaded and tested in memory => [new card, old card]
+V2, in SQL: Value is Card => [new card]
+V2, in SQL: !(Value is Card) => [old card, old cash]
+V2, in SQL: Last4 == "1234" => [new card]
+V2, the SQL => select d.data from qmarten.mt_doc_evolved as d where coalesce((jsonb_typeof(d.data -> 'Payment') = 'object' and (d.data -> 'Payment' -> 'Last4') is not null and (d.data -> 'Payment' -> 'Holder') is not null and (d.data -> 'Payment' -> 'Amount') is null), false);
+V3 Card(Last4, string? Holder), in SQL: Value is Card => [new card]
+V3, the SQL => select d.data from qmarten.mt_doc_evolved as d where coalesce((jsonb_typeof(d.data -> 'Payment') = 'object' and (d.data -> 'Payment' -> 'Last4') is not null and (d.data -> 'Payment' -> 'Holder') is not null and (d.data -> 'Payment' -> 'Amount') is null), false);
+V3 with nulls left out of the JSON, in SQL: Value is Card => [new card, old card]
+
+== events: the same overlapping shapes
+append => ok
+stream => opened: Opened { Owner = bob } | deposited: Deposited { Amount = 10 } | withdrawn: Withdrawn { Amount = 1, Reason = fee } | withdrawn: Withdrawn { Amount = 2, Reason = bare }
+aggregate through Apply(Movement) => bob, balance 7, withdrawals 2
+append default(Movement) => InvalidOperationException: Union 'Movement' has no active case (it is a default value), so there is no event to append.

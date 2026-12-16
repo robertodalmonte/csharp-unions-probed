@@ -175,7 +175,8 @@ For a wire or document contract the trade runs against the union: the hierarchy 
 round-trips; the union gets a shape classifier that refuses most state unions. Keep the union where
 its exhaustiveness is paid for, in the domain, and let the JSON boundary see either a DTO with an
 explicit discriminator or a `closed` hierarchy with `$type`. Do not put a bare union in a persisted
-document or a public contract.
+document or a public contract. The exception is a store that keeps the case's type name beside the
+JSON, such as a Marten event; a Marten document does not ([13](13-linq-and-marten.md)).
 
 A source-generated `JsonSerializerContext` with `[JsonSerializable(typeof(UnionIntString))]` does
 serialize and deserialize the union in an ordinary JIT run. A trimmed `PublishAot` build was not

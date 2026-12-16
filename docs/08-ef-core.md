@@ -174,7 +174,8 @@ approval state: unknown kind '99'"* / *"… 'Unknown'"*.
 
 ## Querying
 
-You cannot filter on `Approval`; it is ignored. Query the mapped DTO, and hide the magic string
+You cannot filter on `Approval`; it is ignored, and `x.Approval.Value is …` compiles but is not
+translated ([13](13-linq-and-marten.md)). Query the mapped DTO, and hide the magic string
 in one place:
 
 ```csharp
