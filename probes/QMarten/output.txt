@@ -1,15 +1,18 @@
-runtime 11.0.1; Marten 10.3.0.0
+.NET 11.0.1, Marten 10.3.0.0
 
 == documents
-stored JSON => card1234 {"Last4": "1234"} | card9 {"Last4": "9"} | cash10 {"Amount": 10} | cash99 {"Amount": 99} | none <null>
+stored JSON => "card1234" {"Last4":"1234"} | "card9" {"Last4":"9"} | "cash10" {"Amount":10} | "cash99" {"Amount":99} | "none" null
+SQL, Value is Card => select d.data from qprobe.mt_doc_invoice as d where coalesce((jsonb_typeof(d.data -> 'Payment') = 'object' and (d.data -> 'Payment' -> 'Last4') is not null and (d.data -> 'Payment' -> 'Amount') is null), false);
 Value is Card => [card1234, card9]
 !(Value is Card) => [cash10, cash99, none]
 ((Card)Value).Last4 == "1234" => [card1234]
 ((Card)Value).Last4 != "1234" => [card9]
 !(((Card)Value).Last4 == "1234") => [card9, cash10, cash99, none]
 (Value as Cash).Amount > 50 => [cash99]
+((Cash)Value).Amount > 50 => [cash99]
 Value == null => [none]
 Maybe.Value.Value is Card => [card1234]
+Box.Payment.Value is Card => [card1234]
 cash, ordered by Amount descending => cash99,cash10
 
 == refused
@@ -26,18 +29,78 @@ structural classifier: write => NotSupportedException: The JsonUnionTypeStructur
 write => written
 Value is NotRequired => BadLinqExpressionException: Marten cannot translate '(x.Approval.Value Is NotRequired)' to SQL: a stored Pending can look exactly like a NotRequired: neither case always writes a property the other never writes (a nullable property can be left out when it is null). System.Text.Json writes a union as its bare case with no discriminator, so the stored JSON is all there is to tell Approval's cases apart. Give the case types distinct property names (or a discriminator property of their own), or materialize the query and test the case in memory. See https://martendb.io/errors/bad-linq-expression-exception
 
-== a case gains a property: V1 writes Card(Last4), later versions read the same table
+== a case gains a property: V1.Doc writes Card(Last4); V2.Doc and V3.Doc map to the same table
 V2 Card(Last4, string Holder), loaded and tested in memory => [new card, old card]
 V2, in SQL: Value is Card => [new card]
 V2, in SQL: !(Value is Card) => [old card, old cash]
 V2, in SQL: Last4 == "1234" => [new card]
-V2, the SQL => select d.data from qmarten.mt_doc_evolved as d where coalesce((jsonb_typeof(d.data -> 'Payment') = 'object' and (d.data -> 'Payment' -> 'Last4') is not null and (d.data -> 'Payment' -> 'Holder') is not null and (d.data -> 'Payment' -> 'Amount') is null), false);
-V3 Card(Last4, string? Holder), in SQL: Value is Card => [new card]
-V3, the SQL => select d.data from qmarten.mt_doc_evolved as d where coalesce((jsonb_typeof(d.data -> 'Payment') = 'object' and (d.data -> 'Payment' -> 'Last4') is not null and (d.data -> 'Payment' -> 'Holder') is not null and (d.data -> 'Payment' -> 'Amount') is null), false);
-V3 with nulls left out of the JSON, in SQL: Value is Card => [new card, old card]
+V2, the SQL => select d.data from qprobe.mt_doc_doc as d where coalesce((jsonb_typeof(d.data -> 'Payment') = 'object' and (d.data -> 'Payment' -> 'Last4') is not null and (d.data -> 'Payment' -> 'Holder') is not null and (d.data -> 'Payment' -> 'Amount') is null), false);
+V3, all rows as stored => "newcard" {"Last4":"1234","Holder":"bob"} | "noholder" {"Last4":"1234","Holder":null} | "oldcard" {"Last4":"1234"} | "oldcash" {"Amount":1}
+V3 Card(Last4, string? Holder), in SQL: Value is Card => [new card, no holder]
+V3, the SQL => select d.data from qprobe.mt_doc_doc as d where coalesce((jsonb_typeof(d.data -> 'Payment') = 'object' and (d.data -> 'Payment' -> 'Last4') is not null and (d.data -> 'Payment' -> 'Holder') is not null and (d.data -> 'Payment' -> 'Amount') is null), false);
+V3 with nulls left out of the JSON, in SQL: Value is Card => [new card, no holder, old card]
+
+== primitive cases: Code(int, string), no classifier
+write 2, 7, "7", default => written
+read back => none:null, seven:Int32, text7:String, two:Int32
+Value is int => [seven, two]
+Value is string => [text7]
+(int)Value > 3 => [seven]
+(string)Value == "7" => [text7]
+(int)Value != 7 => [two]
+!((int)Value == 7) => [none, text7, two]
+(int, long): Value is int => BadLinqExpressionException: Marten cannot translate '(x.Number.Value Is Int32)' to SQL: the cases int and long are both written as a JSON Number. System.Text.Json writes a union as its bare case with no discriminator, so the stored JSON is all there is to tell Number's cases apart. Give the case types distinct property names (or a discriminator property of their own), or materialize the query and test the case in memory. See https://martendb.io/errors/bad-linq-expression-exception
+(Guid, string): write => written
+(Guid, string): Value is Guid => BadLinqExpressionException: Marten cannot translate '(x.Key.Value Is Guid)' to SQL: the cases Guid and string are both written as a JSON String. System.Text.Json writes a union as its bare case with no discriminator, so the stored JSON is all there is to tell Key's cases apart. Give the case types distinct property names (or a discriminator property of their own), or materialize the query and test the case in memory. See https://martendb.io/errors/bad-linq-expression-exception
+
+== enum cases, EnumStorage.AsInteger
+(Stage, Card): write => written
+(Stage, Card): read back => card:Card { Last4 = 1 }, shipped:Shipped
+(Stage, Card): Value is Stage => [shipped]
+(Stage, Card): (Stage)Value == Shipped => BadLinqExpressionException: Marten cannot translate 'Convert(x.State.Value, Stage)' to SQL: reading an enum case of a union is not supported. Test the case instead (x.Member.Value is Stage). See https://martendb.io/errors/bad-linq-expression-exception
+(Stage, string): write => written
+(Stage, string): read back => shipped:Stage, text:String
+(Stage, string): Value is Stage => [shipped]
+
+== enum cases, EnumStorage.AsString
+(Stage, Card): write => written
+(Stage, Card): read back => card:Card { Last4 = 1 }, shipped:Shipped
+(Stage, Card): Value is Stage => [shipped]
+(Stage, Card): (Stage)Value == Shipped => BadLinqExpressionException: Marten cannot translate 'Convert(x.State.Value, Stage)' to SQL: reading an enum case of a union is not supported. Test the case instead (x.Member.Value is Stage). See https://martendb.io/errors/bad-linq-expression-exception
+(Stage, string): write => written
+(Stage, string): read back => JsonException: JSON value type 'String' is ambiguous for union type 'Label' because multiple case types can use this value type. Specify a custom type classifier to support deserialization. Path: $.Label | LineNumber: 0 | BytePositionInLine: 84.
+(Stage, string): Value is Stage => BadLinqExpressionException: Marten cannot translate '(x.Label.Value Is Stage)' to SQL: the cases Stage and string are both written as a JSON String. System.Text.Json writes a union as its bare case with no discriminator, so the stored JSON is all there is to tell Label's cases apart. Give the case types distinct property names (or a discriminator property of their own), or materialize the query and test the case in memory. See https://martendb.io/errors/bad-linq-expression-exception
+
+== a case that is itself a union: Settlement(Payment, string)
+write => written
+read back => JsonException: JSON token type 'StartObject' is not supported for union type 'Settlement'. Path: $.How | LineNumber: 0 | BytePositionInLine: 55.
+Value is Payment => BadLinqExpressionException: Marten cannot translate '(x.How.Value Is Payment)' to SQL: the case Payment is itself a union, and a nested union case is not translated. System.Text.Json writes a union as its bare case with no discriminator, so the stored JSON is all there is to tell Settlement's cases apart. Give the case types distinct property names (or a discriminator property of their own), or materialize the query and test the case in memory. See https://martendb.io/errors/bad-linq-expression-exception
+Value is string => BadLinqExpressionException: Marten cannot translate '(x.How.Value Is String)' to SQL: the case Payment is written in a shape Marten cannot recognise, so string cannot be told from it. System.Text.Json writes a union as its bare case with no discriminator, so the stored JSON is all there is to tell Settlement's cases apart. Give the case types distinct property names (or a discriminator property of their own), or materialize the query and test the case in memory. See https://martendb.io/errors/bad-linq-expression-exception
+
+== patching
+Set(x => x.Payment, (Payment)new Cash(7)) => Cash { Amount = 7 }; stored "patched" {"Amount":7}
+Set(x => x.Payment, (Payment)new Card("2222")) => Card { Last4 = 2222 }; stored "patched" {"Last4":"2222"}
+Set(x => ((Card)x.Payment.Value!).Last4, "3333") => BadLinqExpressionException: Marten cannot patch 'x => Convert(x.Payment.Value, Card).Last4': a C# union is stored as its active case, so a member of a case has no fixed path. Patch the whole union member instead, e.g. Set(x => x.Payment, value). See https://martendb.io/errors/bad-linq-expression-exception
+Set(x => x.Payment.Value, new Cash(8)) => BadLinqExpressionException: Marten cannot patch 'x => x.Payment.Value': a C# union is stored as its active case, so a member of a case has no fixed path. Patch the whole union member instead, e.g. Set(x => x.Payment, value). See https://martendb.io/errors/bad-linq-expression-exception
+
+== Newtonsoft
+write => written
+stored => {"Value": {"$type": "Card, QMarten", "Last4": "1"}}
+read => a default union
+load, change Name only, save: stored => {"Value": null}
+Value is Card => BadLinqExpressionException: Marten cannot query the union member Invoice.Payment (Payment) with the JsonNetSerializer: only System.Text.Json writes a C# union as its bare active case, which is what the SQL for a union reads. Use the System.Text.Json serializer to query union members. See https://martendb.io/errors/bad-linq-expression-exception
+Value == null => BadLinqExpressionException: Marten cannot query the union member Invoice.Payment (Payment) with the JsonNetSerializer: only System.Text.Json writes a C# union as its bare active case, which is what the SQL for a union reads. Use the System.Text.Json serializer to query union members. See https://martendb.io/errors/bad-linq-expression-exception
 
 == events: the same overlapping shapes
 append => ok
 stream => opened: Opened { Owner = bob } | deposited: Deposited { Amount = 10 } | withdrawn: Withdrawn { Amount = 1, Reason = fee } | withdrawn: Withdrawn { Amount = 2, Reason = bare }
 aggregate through Apply(Movement) => bob, balance 7, withdrawals 2
 append default(Movement) => InvalidOperationException: Union 'Movement' has no active case (it is a default value), so there is no event to append.
+
+== projection methods that take the union
+Apply(Movement) and Apply(Withdrawn) together => Movement(Deposited), Withdrawn
+Apply(IEvent<Movement>) => InvalidProjectionException: Projection Marten.Events.Aggregation.SingleStreamProjection<EnvelopeAccount, System.Guid> has validation errors: Apply(IEvent<Movement>)  - C# union event parameters are only supported as the bare event parameter of an Apply method, Apply(TUnion). Events are stored as the union's active case, so take the case types here, or IEvent and switch on e.Data ('Movement') See https://shared-libs.jasperfx.net/errors/invalid-projection-exception
+Create(Movement) => InvalidProjectionException: Projection Marten.Events.Aggregation.SingleStreamProjection<CreateAccount, System.Guid> has validation errors: Create(Movement) : CreateAccount  - C# union event parameters are only supported as the bare event parameter of an Apply method, Apply(TUnion). Events are stored as the union's active case, so take the case types here, or IEvent and switch on e.Data ('Movement') See https://shared-libs.jasperfx.net/errors/invalid-projection-exception
+ShouldDelete(Movement) => InvalidProjectionException: Projection Marten.Events.Aggregation.SingleStreamProjection<DeleteAccount, System.Guid> has validation errors: ShouldDelete(Movement) : bool  - C# union event parameters are only supported as the bare event parameter of an Apply method, Apply(TUnion). Events are stored as the union's active case, so take the case types here, or IEvent and switch on e.Data ('Movement') See https://shared-libs.jasperfx.net/errors/invalid-projection-exception
+EventProjection.Project(Movement) => InvalidProjectionException: Projection MovementProjection has validation errors: Project(Movement, IDocumentOperations)  - C# union event parameters are only supported as the bare event parameter of an Apply method, Apply(TUnion). Events are stored as the union's active case, so take the case types here, or IEvent and switch on e.Data ('Movement') See https://shared-libs.jasperfx.net/errors/invalid-projection-exception
+control: EventProjection.Project(Deposited) => store built

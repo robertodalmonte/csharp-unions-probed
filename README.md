@@ -2,7 +2,7 @@
 
 What C# 15 `union` types and `closed` hierarchies actually do on .NET 11, at every boundary a
 real application crosses: the compiler, pattern matching, System.Text.Json, ASP.NET Core (Minimal
-API, RDG, MVC, OpenAPI, validation), EF Core, Marten, and Roslyn. Every claim was produced by a small
+API, RDG, MVC, OpenAPI, validation), EF Core, Marten and its siblings, and Roslyn. Every claim was produced by a small
 program in [`probes/`](probes/) and is tagged with the SDK build it was verified on. The
 official documentation says what works. These pages record what silently does not, with the
 diagnostic codes, exception messages and HTTP status codes quoted from the run.
@@ -43,7 +43,7 @@ one of those four facts.
 | 10 | [Documentation and upstream](docs/10-documentation-and-upstream.md) | Where the reference, the spec and the compiler disagree; the issues filed and how each was ruled, including three filed on 2026-10-14 |
 | 11 | [C# 15 beyond unions](docs/11-csharp-15-beyond-unions.md) | A third-party C# 15 agent skill checked claim by claim on RC 3 and GA (`with(...)`, extension indexers, labeled jumps, breaking changes, the memory-safety preview): right almost everywhere, six imprecisions, including `IDE0410` not flagging the flag-variable loop and spread enumeration never being deferred |
 | 12 | [A published union tutorial, checked](docs/12-a-union-tutorial-checked.md) | A union tutorial of 2026-11-17 compiled and run claim by claim on GA: right almost everywhere, seven statements wrong or too wide (the compiler does not ask for the `null` arm of a `default` union; a `_` arm in a union body hides a new case), three unmentioned failure modes in its union-aware `Result<T>`, and the non-boxing `TryGetValue` calls observed |
-| 13 | [LINQ and Marten](docs/13-linq-and-marten.md) | A union pattern is `CS8122` in an expression tree, so queries go through `.Value`; in Marten, giving a case a new property silently hides the rows already stored; a union works as an event where the same shape fails as a document |
+| 13 | [LINQ: Marten, Polecat, Fisher](docs/13-linq-and-marten.md) | A union pattern is `CS8122` in an expression tree, so queries go through `.Value`. Silent failures in the stores: a case that gains a property hides its stored rows (Marten, Polecat), Newtonsoft reads a stored union back empty (Marten), a patch through `.Value` is lost (Polecat) |
 
 ## Status by build
 
@@ -61,7 +61,7 @@ one of those four facts.
 | 10 upstream repros | original reports | re-run with supporting probes | re-run with supporting probes | `QRepro1/2/3` and supporting probes re-run; MVC fix observed; issue-status dates remain historical |
 | 11 C# 15 | | | verified 2026-11-07 with `QCsharp15` and `QIde0410` | unchanged: all 84 snippets reproduce, apart from compiler build/path and diagnostic ordering; the same two `IDE0410` warnings |
 | 12 a union tutorial | | | | verified 2026-11-30 with `QArticle` (44 cases) |
-| 13 LINQ and Marten | | | | not run on 11.0.0; verified on 11.0.1, 2026-12-16, with `QLinq` and `QMarten` (Marten 10.3.0, PostgreSQL 16) |
+| 13 LINQ: Marten, Polecat, Fisher | | | | not run on 11.0.0; verified on 11.0.1, 2026-12-16 (Marten 10.3.0, Polecat 6.2.0, Fisher 2.1.0) |
 
 Empty cells mean "not yet run on that build", not "still true". "Unchanged" means the probe was
 re-run and its output matched what the page says, not that every line was diffed against an RC 1
@@ -99,7 +99,8 @@ locations inspected. RDG fallbacks are identified in the [results](probes/result
 | `QArticle` | console + EF Core SQLite, the SDK's own Roslyn compiling 44 snippets in-process and running them | 07, 12 |
 | `QClosedRules` | console, `CS9381` and `CS9383` | 06 |
 | `QLinq` | console + EF Core SQLite | 13 |
-| `QMarten` | console + Marten; **needs a throwaway PostgreSQL** | 13 |
+| `QMarten` / `QPolecat` | console + Marten / Polecat; **need a throwaway PostgreSQL / SQL Server 2025** | 13 |
+| `QFisher` | console + Fisher (SQLite) | 13 |
 
 Each project stands alone: `dotnet build`, then `dotnet run --no-build`, and read the output. The
 web probes bind fixed ports on `127.0.0.1`. [`probes/README.md`](probes/README.md) maps each
@@ -109,7 +110,7 @@ and mentions your endpoint before trusting an RDG run.
 
 Requirements: .NET SDK `11.0.100` (the repository allows later patches through `global.json`)
 and packages `11.0.1`. `QEf` uses SQLite through the EF provider and needs nothing else.
-`QMarten` is the only probe that needs a server.
+`QMarten` and `QPolecat` are the only probes that need a server.
 
 ## What this is not
 

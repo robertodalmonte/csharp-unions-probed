@@ -1,0 +1,98 @@
+.NET 11.0.1, Fisher 2.1.0.0
+
+== documents
+stored JSON => "card1234" {"last4":"1234"} | "card9" {"last4":"9"} | "cash10" {"amount":10} | "cash99" {"amount":99} | "none" null
+SQL, Value is Card => select id, data from fi_doc_invoice where (json_type(data, '$."payment"') = 'object' and json_type(data, '$."payment"."amount"') is null)
+Value is Card => [card1234, card9]
+!(Value is Card) => [cash10, cash99, none]
+((Card)Value).Last4 == "1234" => [card1234]
+((Card)Value).Last4 != "1234" => [card9]
+!(((Card)Value).Last4 == "1234") => [card9]
+(Value as Cash).Amount > 50 => BadLinqExpressionException: Cannot translate the comparison '((x.Payment.Value As Cash).Amount > 50)' to SQL. To express it anyway, use MatchesSql("<sql fragment>", values) for a raw SQL condition, query with session.AdvancedSql.QueryAsync(...), or materialize the results and filter them in memory.
+((Cash)Value).Amount > 50 => [cash99]
+Value == null => [none]
+Maybe.Value.Value is Card => [card1234]
+Box.Payment.Value is Card => [card1234]
+cash, ordered by Amount descending => cash99,cash10
+
+== refused
+Value is string (not a case) => BadLinqExpressionException: 'String' is not a case of the union Payment, whose cases are Card, Cash. A type test or a cast against a union's Value has to name one of its cases exactly; a base type or an interface cannot be recognised in the stored JSON.
+Lines.Any(l => l.Payment.Value is Card) => BadLinqExpressionException: Cannot translate a type test of 'l.Payment.Value' here.
+GroupBy(Payment) => BadLinqExpressionException: Cannot translate the union member 'Payment' (Payment) as a value: it is stored as its bare active case, which has no single SQL type to compare, order, index or select. Test the case with '.Payment.Value is <Case>' or read a member of one case with '((<Case>)x.Payment.Value).Member'. Loading the whole document reads the union as usual.
+
+== overlapping shapes: Deposited(Amount), Withdrawn(Amount, Reason)
+no classifier: write => written
+no classifier: read => JsonException: JSON value type 'Object' is ambiguous for union type 'Movement' because multiple case types can use this value type. Specify a custom type classifier to support deserialization. Path: $.move | LineNumber: 0 | BytePositionInLine: 53.
+structural classifier: write => NotSupportedException: The JsonUnionTypeStructuralClassifier cannot classify union type 'CheckedMovement' because the case type 'Deposited' can never be selected uniquely. The case type 'Withdrawn' recognizes every property name recognized by 'Deposited' and has no stricter required-property or unmapped-member constraints.
+
+== two data-less cases
+write => written
+Value is NotRequired => BadLinqExpressionException: Cannot tell the 'NotRequired' case of the union Approval from its 'Pending' case in the stored JSON: both are JSON objects and neither always writes a property the other lacks. System.Text.Json writes a union as its bare active case with no discriminator, so a SQL test for one would also match the other. Give the cases distinguishable shapes, or load the documents and test the case in memory.
+
+== a case gains a property: V1.Doc writes Card(Last4); V2.Doc and V3.Doc map to the same table
+V2 Card(Last4, string Holder), loaded and tested in memory => [new card, old card]
+V2, in SQL: Value is Card => [new card, old card]
+V2, in SQL: !(Value is Card) => [old cash]
+V2, in SQL: Last4 == "1234" => [new card, old card]
+V2, the SQL => select id, data from fi_doc_doc where (json_type(data, '$."payment"') = 'object' and json_type(data, '$."payment"."amount"') is null)
+V3, all rows as stored => "newcard" {"last4":"1234","holder":"bob"} | "noholder" {"last4":"1234"} | "oldcard" {"last4":"1234"} | "oldcash" {"amount":1}
+V3 Card(Last4, string? Holder), in SQL: Value is Card => [new card, no holder, old card]
+V3, the SQL => select id, data from fi_doc_doc where (json_type(data, '$."payment"') = 'object' and json_type(data, '$."payment"."amount"') is null)
+V3 with nulls left out of the JSON, in SQL: Value is Card => [new card, no holder, old card]
+
+== primitive cases: Code(int, string), no classifier
+write 2, 7, "7", default => written
+read back => none:null, seven:Int32, text7:String, two:Int32
+Value is int => [seven, two]
+Value is string => [text7]
+(int)Value > 3 => [seven]
+(string)Value == "7" => [text7]
+(int)Value != 7 => [two]
+!((int)Value == 7) => [two]
+(int, long): Value is int => BadLinqExpressionException: Cannot tell the 'Int32' case of the union Number from its 'Int64' case in the stored JSON: both are stored as a JSON number. System.Text.Json writes a union as its bare active case with no discriminator, so a SQL test for one would also match the other. Give the cases distinguishable shapes, or load the documents and test the case in memory.
+(Guid, string): write => written
+(Guid, string): Value is Guid => BadLinqExpressionException: Cannot tell the 'Guid' case of the union Key from its 'String' case in the stored JSON: both are stored as a JSON string. System.Text.Json writes a union as its bare active case with no discriminator, so a SQL test for one would also match the other. Give the cases distinguishable shapes, or load the documents and test the case in memory.
+
+== enum cases, EnumStorage.AsInteger
+(Stage, Card): write => written
+(Stage, Card): read back => card:Card { Last4 = 1 }, shipped:Shipped
+(Stage, Card): Value is Stage => [shipped]
+(Stage, Card): (Stage)Value == Shipped => [shipped]
+(Stage, string): write => written
+(Stage, string): read back => shipped:Stage, text:String
+(Stage, string): Value is Stage => [shipped]
+
+== enum cases, EnumStorage.AsString
+(Stage, Card): write => written
+(Stage, Card): read back => card:Card { Last4 = 1 }, shipped:Shipped
+(Stage, Card): Value is Stage => [shipped]
+(Stage, Card): (Stage)Value == Shipped => [shipped]
+(Stage, string): write => written
+(Stage, string): read back => JsonException: JSON value type 'String' is ambiguous for union type 'Label' because multiple case types can use this value type. Specify a custom type classifier to support deserialization. Path: $.label | LineNumber: 0 | BytePositionInLine: 79.
+(Stage, string): Value is Stage => BadLinqExpressionException: Cannot tell the 'Stage' case of the union Label from its 'String' case in the stored JSON: both are stored as a JSON string. System.Text.Json writes a union as its bare active case with no discriminator, so a SQL test for one would also match the other. Give the cases distinguishable shapes, or load the documents and test the case in memory.
+
+== a case that is itself a union: Settlement(Payment, string)
+write => written
+read back => JsonException: JSON token type 'StartObject' is not supported for union type 'Settlement'. Path: $.how | LineNumber: 0 | BytePositionInLine: 66.
+Value is Payment => BadLinqExpressionException: 'Payment' is itself a union, nested inside Settlement. Querying a nested union is not supported; test the inner union's cases from a document member of that union type.
+Value is string => BadLinqExpressionException: Cannot tell the 'String' case of the union Settlement from its 'Payment' case in the stored JSON: both are stored as a JSON string. System.Text.Json writes a union as its bare active case with no discriminator, so a SQL test for one would also match the other. Give the cases distinguishable shapes, or load the documents and test the case in memory.
+
+== patching
+Set(x => x.Payment, (Payment)new Cash(7)) => BadLinqExpressionException: Cannot translate the union member 'Payment' (Payment) as a value: it is stored as its bare active case, which has no single SQL type to compare, order, index or select. Test the case with '.Payment.Value is <Case>' or read a member of one case with '((<Case>)x.Payment.Value).Member'. Loading the whole document reads the union as usual.
+Set(x => x.Payment, (Payment)new Card("2222")) => BadLinqExpressionException: Cannot translate the union member 'Payment' (Payment) as a value: it is stored as its bare active case, which has no single SQL type to compare, order, index or select. Test the case with '.Payment.Value is <Case>' or read a member of one case with '((<Case>)x.Payment.Value).Member'. Loading the whole document reads the union as usual.
+Set(x => ((Card)x.Payment.Value!).Last4, "3333") => BadLinqExpressionException: Fisher cannot patch through the locator '(case when (json_type(data, '$."payment"') = 'object' and json_type(data, '$."payment"."amount"') is null) then json_extract(data, '$.payment.last4') end)' — a patch addresses a JSON path, and this member does not resolve to one.
+Set(x => x.Payment.Value, new Cash(8)) => BadLinqExpressionException: Cannot translate 'x.Payment.Value' on its own: 'Payment' is a union (Payment), stored as its bare active case with no discriminator, so its Value has no single SQL type. Test the case with 'x.Payment.Value is <Case>', read a case with '((<Case>)x.Payment.Value).Member' or '(<Case>)x.Payment.Value', or test for the default union with 'x.Payment.Value == null'.
+
+== events: the same overlapping shapes
+append => ok
+stream => opened: Opened { Owner = bob } | deposited: Deposited { Amount = 10 } | withdrawn: Withdrawn { Amount = 1, Reason = fee } | withdrawn: Withdrawn { Amount = 2, Reason = bare }
+aggregate through Apply(Movement) => bob, balance 7, withdrawals 2
+append default(Movement) => InvalidOperationException: Union 'Movement' has no active case (it is a default value), so there is no event to append.
+
+== projection methods that take the union
+Apply(Movement) and Apply(Withdrawn) together => Movement(Deposited), Withdrawn
+Apply(IEvent<Movement>) => InvalidProjectionException: Projection Fisher.Projections.SingleStreamProjection<EnvelopeAccount, System.Guid> has validation errors: Apply(IEvent<Movement>)  - C# union event parameters are only supported as the bare event parameter of an Apply method, Apply(TUnion). Events are stored as the union's active case, so take the case types here, or IEvent and switch on e.Data ('Movement') See https://shared-libs.jasperfx.net/errors/invalid-projection-exception
+Create(Movement) => InvalidProjectionException: Projection Fisher.Projections.SingleStreamProjection<CreateAccount, System.Guid> has validation errors: Create(Movement) : CreateAccount  - C# union event parameters are only supported as the bare event parameter of an Apply method, Apply(TUnion). Events are stored as the union's active case, so take the case types here, or IEvent and switch on e.Data ('Movement') See https://shared-libs.jasperfx.net/errors/invalid-projection-exception
+ShouldDelete(Movement) => InvalidProjectionException: Projection Fisher.Projections.SingleStreamProjection<DeleteAccount, System.Guid> has validation errors: ShouldDelete(Movement) : bool  - C# union event parameters are only supported as the bare event parameter of an Apply method, Apply(TUnion). Events are stored as the union's active case, so take the case types here, or IEvent and switch on e.Data ('Movement') See https://shared-libs.jasperfx.net/errors/invalid-projection-exception
+EventProjection.Project(Movement) => InvalidProjectionException: Projection MovementProjection has validation errors: Project(Movement, IDocumentSession)  - C# union event parameters are only supported as the bare event parameter of an Apply method, Apply(TUnion). Events are stored as the union's active case, so take the case types here, or IEvent and switch on e.Data ('Movement') See https://shared-libs.jasperfx.net/errors/invalid-projection-exception
+control: EventProjection.Project(Deposited) => store built
