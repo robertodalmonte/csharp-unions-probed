@@ -140,13 +140,6 @@ The entries record the original reports and dated replies; GA behavior is record
   should not suggest it as a general fix. `QClosedJson` confirms the recommended shape on RC 2: the
   same five-case state as a `closed` hierarchy round-trips every case, both data-less ones included.
   [Issue](https://github.com/dotnet/runtime/issues/135742).
-
-Not reported, because upstream already covers them:
-
-- the null-state rule, which is by design (dotnet/roslyn#85054);
-- union validation in Minimal APIs, fixed for RC 2 (dotnet/aspnetcore#68268, PR #68846); MVC
-  validation is also verified fixed on GA, as recorded in the #64599 entry above;
-- the `record class` provider overflow (dotnet/docs#55322).
 - **Marten and Polecat** (four issues filed 2026-12-16, all from page [13](13-linq-and-marten.md)):
   - [JasperFx/marten#6328](https://github.com/JasperFx/marten/issues/6328): with the Newtonsoft
     serializer a union is stored, loads as the `default` union, and the next save erases it.
@@ -156,6 +149,13 @@ Not reported, because upstream already covers them:
     [JasperFx/polecat#1235](https://github.com/JasperFx/polecat/issues/1235): a case that gains a
     property hides the rows already stored. Both ask for a documented warning, and offer a narrower
     case test as an option.
+
+Not reported, because upstream already covers them:
+
+- the null-state rule, which is by design (dotnet/roslyn#85054);
+- union validation in Minimal APIs, fixed for RC 2 (dotnet/aspnetcore#68268, PR #68846); MVC
+  validation is also verified fixed on GA, as recorded in the #64599 entry above;
+- the `record class` provider overflow (dotnet/docs#55322).
 
 ## Not compiled
 
