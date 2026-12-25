@@ -169,7 +169,10 @@ public union GiftHttp(Created<GiftAdded>, NotFound<ListNotFound>, /* … */ Conf
 **It does not compile under the Request Delegate Generator.** The generated handler tests
 `if (result == null)`, and a union is a struct: `CS0019: Operator '==' cannot be applied to operands of
 type 'GiftHttp' and '<null>'`. The cause is not the union: a plain struct that implements `IResult` fails
-with the same error. Three ways round it, run with the generator on:
+with the same error. A file-based web app (`dotnet run app.cs`) hits it with no setting at all, because the
+generator is on there by default. Reported as
+[dotnet/aspnetcore#71353](https://github.com/dotnet/aspnetcore/issues/71353) (filed 2026-12-25). Three
+changes, run with the generator on:
 
 | Change | Result |
 |---|---|

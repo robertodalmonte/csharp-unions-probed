@@ -140,6 +140,12 @@ The entries record the original reports and dated replies; GA behavior is record
   should not suggest it as a general fix. `QClosedJson` confirms the recommended shape on RC 2: the
   same five-case state as a `closed` hierarchy round-trips every case, both data-less ones included.
   [Issue](https://github.com/dotnet/runtime/issues/135742).
+- **dotnet/aspnetcore#71353** (filed 2026-12-25, open): the Request Delegate Generator emits
+  `if (result == null)` for a handler that returns a struct implementing `IResult`, a union or not, and
+  the build fails with `CS0019`. The issue names the line in the generator, the same on `main` that day,
+  and suggests skipping the check for value types. Making the union an `IResult` is the obvious way round
+  #70454, and it leads here. Backed by `QMapped`, page [05](05-aspnet-core.md).
+  [Issue](https://github.com/dotnet/aspnetcore/issues/71353).
 - **Marten and Polecat** (four issues filed 2026-12-16, all from page [13](13-linq-and-marten.md)):
   - [JasperFx/marten#6328](https://github.com/JasperFx/marten/issues/6328): with the Newtonsoft
     serializer a union is stored, loads as the `default` union, and the next save erases it.
@@ -158,10 +164,6 @@ Not reported, because upstream already covers them:
 - a union of `IResult` cases returned from a Minimal API and serialized as a 200
   (dotnet/aspnetcore#70454, open; page [05](05-aspnet-core.md), `QMapped`);
 - the `record class` provider overflow (dotnet/docs#55322).
-
-Found 2026-12-25 and not reported yet: the Request Delegate Generator emits `result == null` for a handler
-that returns a struct implementing `IResult`, a union or not, and the build fails with `CS0019`
-(page [05](05-aspnet-core.md), `QMapped`). No existing issue was found.
 
 ## Not compiled
 
