@@ -23,7 +23,7 @@ On `net11.0` the language version defaults to `15.0`, so no `<LangVersion>previe
 
 A `union` lowers to a **struct** over a single `object?` called `Value`. Each case type gets one
 constructor and one implicit conversion. So a union **boxes** value-type cases, has a legal
-**null-valued `default`** that no diagnostic ever mentions, offers **no equality**, and on the wire
+**null-valued `default`** that a switch expression never warns about, offers **no equality**, and on the wire
 is **just its case's JSON with no discriminator**. Almost everything on these pages follows from
 one of those four facts.
 
@@ -32,10 +32,10 @@ one of those four facts.
 | | Page | The finding |
 |---|---|---|
 | 01 | [What the compiler generates](docs/01-what-the-compiler-generates.md) | Struct over `object?`; a user-defined implicit operator silently shadows the generated conversion; what a union body may and may not declare |
-| 02 | [The null-valued union](docs/02-the-null-valued-union.md) | `default(U).Value` is `null`, a switch with no `null` arm compiles clean and throws at runtime, and no analysis level changes that |
-| 03 | [Pattern matching](docs/03-pattern-matching.md) | Which patterns unwrap to `Value` is per pattern; `is <union type>` is always true on RC 1 and a compile error under the current spec |
+| 02 | [The null-valued union](docs/02-the-null-valued-union.md) | `default(U).Value` is `null`, a switch expression with no `null` arm compiles clean and throws at runtime, and no analysis level changes that |
+| 03 | [Pattern matching](docs/03-pattern-matching.md) | Which patterns unwrap to `Value` is per pattern; `is <union type>` is always true on RC 1 and a compile error under the current spec; a switch statement never names a missing case |
 | 04 | [System.Text.Json](docs/04-system-text-json.md) | A union serializes as its case with no discriminator and cannot come back without a classifier; the shipped structural classifier refuses most state unions; a `closed` hierarchy round-trips with `$type` |
-| 05 | [ASP.NET Core](docs/05-aspnet-core.md) | `(int, string)` rejects every string under the Web defaults; `IParsable<T>` fixes query/header/route/form; unparsable Minimal API `[FromForm]` silently binds `default`; an unclassifiable union takes every route down; MVC validates union cases on GA |
+| 05 | [ASP.NET Core](docs/05-aspnet-core.md) | `(int, string)` rejects every string under the Web defaults; `IParsable<T>` fixes query/header/route/form; unparsable Minimal API `[FromForm]` silently binds `default`; an unclassifiable union takes every route down; MVC validates union cases on GA; mapping each case to a status code can leave the OpenAPI document at a bare 200 |
 | 06 | [Closed hierarchies](docs/06-closed-hierarchies.md) | Exhaustiveness is a warning under three codes; closure is per assembly and not transitive; adding a case is binary-breaking; the `closed` vs `union` table |
 | 07 | [Hand-written unions](docs/07-hand-written-unions.md) | Class-based, non-boxing and `IUnionMembers` providers all work on RC 1; the `record class` provider stack overflow and its two fixes |
 | 08 | [EF Core](docs/08-ef-core.md) | EF cannot map a union and will not; the `Ignore` + `ComplexProperty` + private bridge recipe, verified with the keyword; why TPH corrupts mutable state |
@@ -93,6 +93,8 @@ locations inspected. RDG fallbacks are identified in the [results](probes/result
 | `QConv` | overlapping-case conversions and target typing / inference | 01 |
 | `QGuid` | `Guid`/`DateTime` with `string` unions in System.Text.Json | 05 |
 | `QStatus` | a union returned from an endpoint carries no status | 05 |
+| `QMapped` | web + OpenApi: each case mapped to a status code, on the wire and in the document | 05 |
+| `QSwitch` | console: a switch statement over a union and over a closed class | 03 |
 | `QRepro1` / `QRepro2` / `QRepro3` | the repros exactly as posted | 10 |
 | `QCsharp15` | console, the SDK's own Roslyn compiling ~80 snippets in-process and running them | 11 |
 | `QIde0410` | console, `IDE0410` enforced in build | 11 |

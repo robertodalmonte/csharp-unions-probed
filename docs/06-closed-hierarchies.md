@@ -112,7 +112,8 @@ three distinct holes; promoting only the famous one leaves two open:
 ```
 
 Verified: all three promote to `error` and fail the build. Without this, a `closed` hierarchy is
-documentation, not enforcement. The same three codes apply to a `union`.
+documentation, not enforcement. The same three codes apply to a `union`. A switch *statement* with a
+missing case gets none of them (page [03](03-pattern-matching.md#a-switch-statement-never-names-the-missing-case)).
 
 ## Adding a case is a binary-breaking change
 

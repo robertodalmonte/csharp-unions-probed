@@ -30,6 +30,8 @@ Read the output, not the docs, when they disagree.
 | `QConv` | console | Overlapping-case conversions (`CS0457` for two unrelated interfaces, better-conversion ties otherwise) and target typing / inference (`Task.FromResult`, `?:`, `var`, covariance); behind defines `AMBIG_SIBLINGS`, `NULL_LITERAL`, `INFER_TASK`, `VAR_TERNARY`, `TASK_CASE_TO_TASK_UNION`, `ENUMERABLE_COVARIANCE`, `INFER_TWO_ARGS`, `EXPLICIT_FROM_OBJECT` | 01 |
 | `QGuid` | console | `(Guid, string)`, `(DateTime, string)`, `(Guid, int)` under `Default`, `Web` and `Web`+`Strict`; a try-parse classifier | 05 |
 | `QStatus` | web + OpenApi | A union returned from Minimal API and MVC: status, body, `default`, OpenAPI (port 5590) | 05 |
+| `QMapped` | web + OpenApi | A union mapped to status codes by a Minimal API: wire and OpenAPI for six ways of declaring the return type, and the same with the Request Delegate Generator (port 5595). Added 2026-12-25 on `11.0.101`. Saved output: `output.txt` | 05 |
+| `QSwitch` | console | A switch statement over a union and over a closed class: which missing cases the compiler reports. Added 2026-12-25 on `11.0.101`. Saved output: `output.txt` | 03 |
 | `QCsharp15` | console | 84 self-contained snippets compiled in-process by the SDK's own Roslyn at the default language version (a few with `Preview` and the `updated-memory-safety-rules` feature): `with(...)` (`W`), extension indexers (`E`), labeled jumps (`L`), breaking changes (`M`), memory safety (`U`). A case that compiles is run and its output printed; one that does not prints its diagnostics. `dotnet run --no-build -- E1` filters by id prefix. Saved output: `output-rc3.txt` and [GA](results/ga/QCsharp15-run.txt) | 11 |
 | `QIde0410` | console | `IDE0410` at warning with `EnforceCodeStyleInBuild`: flags `goto END` and `goto NEXT`, not the flag-variable loop | 11 |
 | `QArticle` | console + EF Core SQLite | 44 snippets built from a published union tutorial's own code, compiled in-process at the default language version and run (the `QCsharp15` harness): declaring (`D`), patterns (`P`), null and default (`N`), union bodies (`B`), closed hierarchies (`C`), System.Text.Json under `Default` and `Web` (`J`), the `[Union]` + `IUnionMembers` `Result<T>` (`R`), the non-boxing union with every access member traced and its allocations counted (`Q`), class-based and `IUnion` (`K`), EF Core TPH and a value converter on SQLite in memory (`E`). `dotnet run --no-build -- N` filters by id prefix. Added 2026-11-30, after the 2026-11-11 re-run of the other projects. Saved output: `output-ga.txt` | 07, 12 |
@@ -42,7 +44,7 @@ Read the output, not the docs, when they disagree.
 - **Basic:** each project stands alone. `dotnet build`, then `dotnet run --no-build`. The web
   probes bind fixed ports on `127.0.0.1`, so run them one at a time: `UnionWeb` 5310+, `Probe2`
   5410+, `QVal` 5480, `QOa` 5491+, `QRepro2` 5560, `QParsable` 5570, `QFormCtor` 5580.
-  `QStatus` uses 5590. `RdgNoString` keeps serving until stopped; set `ASPNETCORE_URLS`
+  `QStatus` uses 5590, `QMapped` 5595. `RdgNoString` keeps serving until stopped; set `ASPNETCORE_URLS`
   to choose its port (the GA run used `http://127.0.0.1:5599`) and request `/q?v=42`.
 - **Conditional probes:** `dotnet build --no-incremental -p:DefineConstants=NAME`.
   - `QLang` and `QRepro3` carry their RC 1 `is <union type>` lines behind `RC1_IS_UNION_TYPE`;
@@ -63,6 +65,11 @@ Read the output, not the docs, when they disagree.
   - `QConv`: `AMBIG_SIBLINGS`, `NULL_LITERAL`, `INFER_TASK`, `VAR_TERNARY`,
     `TASK_CASE_TO_TASK_UNION`, `ENUMERABLE_COVARIANCE` and `INFER_TWO_ARGS` fail as
     documented on page 01. `EXPLICIT_FROM_OBJECT` builds, then throws `InvalidCastException`.
+  - `QSwitch`: `ALL_CASES_NO_NULL`, `MISSING_CASE`, `MISSING_CASE_WITH_NULL` and `CLOSED_NO_NULL` fail
+    with `CS0161`; `EXPRESSION_MISSING` builds with `CS8509` as a warning.
+  - `QMapped`: `SEVEN_RESULTS` fails with `CS0305`, `NO_RETURN_TYPE` with `CS1678` and `CS1661`. With
+    `-p:EnableRequestDelegateGenerator=true` the default build and `STRUCT_CONTROL` fail with `CS0019`;
+    `WITH_OPERATOR`, `AS_IRESULT` and `NULLABLE_RESULT` build.
   - `QRepro2` `WITH_QUERY`: reflection makes both requests 500; with RDG the query
     returns the string case (200), and the form endpoint falls back to reflection (200, default).
 - **RDG (Request Delegate Generator):**

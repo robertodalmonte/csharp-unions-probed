@@ -14,6 +14,9 @@ identical to RC 2). Two findings changed on RC 2 (a union-level
 re-run reproduced unchanged. Probes: `UnionWeb`, `Probe2`, `RdgNoString`, `QOa`, `QVal`,
 `QParsable`, `QFormCtor`.*
 
+*Mapping the cases to status codes: `QMapped`, SDK `11.0.101`, `Microsoft.AspNetCore.App 11.0.1` and OpenAPI
+`11.0.1`, 2026-12-25 ([output](../probes/QMapped/output.txt)).*
+
 Microsoft's own account is *C# Unions and Closed Hierarchies in ASP.NET Core* (Dmitrii Korolev,
 .NET Blog, 2026-09-10). Unions and closed hierarchies work anywhere ASP.NET Core hands the payload
 to System.Text.Json: Minimal API bodies and results on both the reflection and the Request Delegate
@@ -119,6 +122,62 @@ invalid one and `{"productCode":"P404"}` for the missing one. `default(CreateOrd
 `{"type":"object","anyOf":[OrderCreated, InvalidOrder, ProductNotFound]}`. Mapping each case to
 201, 400 or 404 is therefore the caller's job, as in the syncfusion article's controller, and the
 `null` arm of that mapping switch is the only thing standing between `default` and a 500 (page 02).
+
+### Mapping the cases to status codes: the wire is right, the document may not be
+
+The usual shape is a service that returns a union and a Minimal API whose switch expression turns each
+case into a result, as in Johan Smarius's
+[Christmas article](https://www.johansmarius.dev/2026/12/the-why-of-unions-in-c-christmas-edition.html)
+(2026-12-24). `QMapped` runs one mapping, 201, 404, 422 and 409, under each way of declaring what the
+handler returns:
+
+| The handler returns | On the wire | OpenAPI document |
+|---|---|---|
+| `Results.…` in every arm, nothing declared | right | **one `200` with no schema**, a status the endpoint never sends |
+| the same, plus `.Produces<T>(…)` and `.ProducesProblem(…)` | right | all four, kept in step with the arms by hand |
+| `Results<Created<…>, NotFound<…>, …>`, `TypedResults.…` arms | right | all four, with schemas |
+| the same, with `ProblemHttpResult` for 422 and 409 | right | **201 and 404 only** |
+| a union of typed results, as it is | **200 for every case**, body `{"value":{"listId":"L1"},"statusCode":404}` | one `200` with the union's schema |
+| that union, implementing `IResult` and `IEndpointMetadataProvider` | right | every case, with schemas |
+
+- **`Results<…>` stops at six types.** A seventh is `CS0305`. The last row has no such limit: `GiftHttp`
+  in the probe has seven cases.
+- **`TypedResults` arms need the declared return type.** Without it the build fails with `CS1678` and
+  `CS1661`, which complain about `HttpContext` and `RequestDelegate` and never mention the return type.
+- The bare union of results is a known defect: dotnet/aspnetcore#70454, open, milestone
+  `.NET 12 Planning`, with a fix proposed in PR #70901 (both checked 2026-12-25).
+
+The union that carries its own HTTP behaviour needs one line to execute and one per case for the document:
+
+```csharp
+public union GiftHttp(Created<GiftAdded>, NotFound<ListNotFound>, /* … */ Conflict<AlreadyOnList>)
+    : IResult, IEndpointMetadataProvider
+{
+    public Task ExecuteAsync(HttpContext context) => ((IResult)Value!).ExecuteAsync(context);
+
+    public static void PopulateMetadata(MethodInfo method, EndpointBuilder builder)
+    {
+        Add<Created<GiftAdded>>(method, builder);   // one line per case; nothing checks that the list is complete
+        // …
+    }
+
+    static void Add<T>(MethodInfo method, EndpointBuilder builder) where T : IEndpointMetadataProvider
+        => T.PopulateMetadata(method, builder);
+}
+```
+
+**It does not compile under the Request Delegate Generator.** The generated handler tests
+`if (result == null)`, and a union is a struct: `CS0019: Operator '==' cannot be applied to operands of
+type 'GiftHttp' and '<null>'`. The cause is not the union: a plain struct that implements `IResult` fails
+with the same error. Three ways round it, run with the generator on:
+
+| Change | Result |
+|---|---|
+| give the union `operator ==(GiftHttp, object?)` and its pair | compiles; wire and document identical to the reflection build |
+| declare the handler's return type as `IResult` | compiles; wire right, document back to one `200` with no schema |
+| declare it as `GiftHttp?` | compiles, and is **wrong on both paths**: 200 for every case, the result object as the body |
+
+Not tested: an MVC action returning such a union, and a published AOT build.
 
 ### The OpenAPI document is wrong in the same place
 

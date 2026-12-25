@@ -19,7 +19,7 @@ FourEyesApproval a = default;      // legal; a.Value is null
 var slots = new FourEyesApproval[3]; // three null-valued unions
 ```
 
-## The compiler never asks for a `null` arm
+## The compiler never asks a switch expression for a `null` arm
 
 By design, the default null state of `Value` is "not null" unless a case type is itself nullable.
 The spec's Nullability section says so, the language reference says so, and RC 1 implements it.
@@ -44,8 +44,12 @@ Compiled on RC 1, including under `<AnalysisLevel>latest-all</AnalysisLevel>`:
 - A `null` arm that is present draws no "unreachable" warning either.
 
 So the null-valued union is invisible to the compiler in both directions. Promoting `CS8655` to an
-error does not help, because it never fires for non-nullable case types. **The `null` arm is a
-discipline, not something the build will enforce.**
+error does not help, because it never fires for non-nullable case types. **In a switch expression the
+`null` arm is a discipline, not something the build will enforce.**
+
+The one exception is a switch *statement* in which every arm returns: with all the cases covered and no
+`case null` it is `CS0161`, an error (`QSwitch`, SDK `11.0.101`, 2026-12-25; page
+[03](03-pattern-matching.md#a-switch-statement-never-names-the-missing-case)).
 
 ## Write the `null` arm anyway, and never `_ => throw`
 

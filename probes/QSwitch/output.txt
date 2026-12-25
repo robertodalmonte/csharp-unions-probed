@@ -1,0 +1,22 @@
+$ dotnet build --no-incremental
+(no warning, no error)
+
+$ dotnet run --no-build
+runtime 11.0.1
+Book     void, Clothes missing: Book           returning, every case and null: Book      returning, Clothes missing, default: Book
+Album    void, Clothes missing: Album          returning, every case and null: Album     returning, Clothes missing, default: Album
+Clothes  void, Clothes missing: (nothing ran)  returning, every case and null: Clothes   returning, Clothes missing, default: default arm
+null     void, Clothes missing: (nothing ran)  returning, every case and null: null arm  returning, Clothes missing, default: default arm
+Circle   closed class, every case and null: Circle    void, Square missing: Circle
+Square   closed class, every case and null: Square    void, Square missing: (nothing ran)
+null     closed class, every case and null: null arm  void, Square missing: (nothing ran)
+
+$ dotnet build --no-incremental -p:DefineConstants=<name>
+ALL_CASES_NO_NULL: error CS0161: 'T.AllCasesNoNull(Gift)': not all code paths return a value
+MISSING_CASE: error CS0161: 'T.MissingCase(Gift)': not all code paths return a value
+MISSING_CASE_WITH_NULL: error CS0161: 'T.MissingCaseWithNull(Gift)': not all code paths return a value
+CLOSED_NO_NULL: error CS0161: 'T.ClosedNoNull(Shape)': not all code paths return a value
+EXPRESSION_MISSING: warning CS8509: The switch expression does not handle all possible values of its input type (it is not exhaustive). For example, the pattern 'Clothes' is not covered.
+
+$ dotnet run --no-build        # after the EXPRESSION_MISSING build
+Clothes  switch expression, Clothes missing: SwitchExpressionException

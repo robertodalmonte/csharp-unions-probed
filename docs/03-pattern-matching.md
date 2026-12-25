@@ -8,6 +8,8 @@ and the `RC1_IS_UNION_TYPE` builds still produce `CS8121` where documented.
 *Verified on SDK `11.0.100-rc.1.26425.128`, 2026-09-11. Probes: `QLang`, `QLang2`.*
 *One rule changed after RC 1's compiler was cut; that row is marked and was re-run on RC 2. Re-run on SDK
 `11.0.100-rc.3.26522.148` (.NET 11 RC 3) on 2026-10-26: unchanged, `is <union type>` is still `CS8121` and `QIface` output is identical.*
+*The switch statement section: `QSwitch`, SDK `11.0.101` / runtime `11.0.1`, 2026-12-25
+([output](../probes/QSwitch/output.txt)).*
 
 Most patterns applied to a union test its `Value`, which is what makes `approval is Rejected r`
 read naturally. But it is decided pattern by pattern, and the exceptions are not intuitive.
@@ -42,6 +44,32 @@ As compiled on RC 1:
 - **A list pattern does not unwrap.** On `union OneOrMore<T>(T, IEnumerable<T>)`, `o is [1, 2]` is
   `CS8985: List patterns may not be used for a value of type 'OneOrMore<int>'` (plus `CS0021`),
   even though the `IEnumerable<T>` case would support one.
+
+## A switch statement never names the missing case
+
+`CS8509`, the warning that names the uncovered case ([02](02-the-null-valued-union.md)), belongs to the
+switch **expression**. A switch **statement** over the same union never gives it. `QSwitch`, on
+`union Gift(Book, Album, Clothes)`:
+
+| Switch statement | Compiler | At run time |
+|---|---|---|
+| returns nothing, `Clothes` missing | **no diagnostic** | `Clothes` and `default` match no arm; nothing runs |
+| every arm returns, all three cases, no `case null` | `CS0161: not all code paths return a value` | |
+| every arm returns, all three cases and `case null` | compiles | every value is handled |
+| every arm returns, `case null` present, `Clothes` missing | the same `CS0161`, which does not name `Clothes` | |
+| every arm returns, `Clothes` missing, `default:` present | **no diagnostic** | `Clothes` lands in `default` |
+
+So the two forms fail in opposite directions. The expression names a missing case and says nothing about
+null. The returning statement refuses to compile without `case null`, and reports a missing case and a
+missing null arm with the same words. `CS0161` is an error, not a warning, but the usual way to silence
+it, a `default:` arm, turns the check off for good, exactly like `_ => throw` in an expression.
+
+A closed class behaves the same way: with `Square` missing, a statement that returns nothing draws no
+diagnostic; with both cases covered, one that returns is `CS0161` until `case null` is there, even when
+the parameter is declared as the non-nullable `Shape`.
+
+Moving a `switch` statement from a marker interface to a union therefore gains nothing by itself. Turn it
+into an expression, or give it a value to return.
 
 ## `is <the union's own type>`: always true on RC 1, `CS8121` from RC 2
 

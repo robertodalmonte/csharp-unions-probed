@@ -1,0 +1,97 @@
+$ dotnet build --no-incremental && dotnet run --no-build
+runtime 11.0.1
+GET /iresult/added     -> 201 {"id":7}
+GET /iresult/nolist    -> 404 {"listId":"L1"}
+GET /iresult/price     -> 422 {"type":"https://tools.ietf.org/html/rfc4918#section-11.2","title":"Unprocessable Entity","status":422,"detail":"max 50"}
+GET /iresult/dup       -> 409 {"name":"Lego"}
+GET /iresult/default   -> 500
+GET /produces/added    -> 201 {"id":7}
+GET /produces/nolist   -> 404 {"listId":"L1"}
+GET /produces/price    -> 422 {"type":"https://tools.ietf.org/html/rfc4918#section-11.2","title":"Unprocessable Entity","status":422,"detail":"max 50"}
+GET /produces/dup      -> 409 {"name":"Lego"}
+GET /produces/default  -> 500
+GET /results/added     -> 201 {"id":7}
+GET /results/nolist    -> 404 {"listId":"L1"}
+GET /results/price     -> 422 {"max":50}
+GET /results/dup       -> 409 {"name":"Lego"}
+GET /results/default   -> 500
+GET /problem/added     -> 201 {"id":7}
+GET /problem/nolist    -> 404 {"listId":"L1"}
+GET /problem/price     -> 422 {"type":"https://tools.ietf.org/html/rfc4918#section-11.2","title":"Unprocessable Entity","status":422,"detail":"max 50"}
+GET /problem/dup       -> 409 {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.10","title":"Conflict","status":409}
+GET /problem/default   -> 500
+GET /bare/added        -> 200 {"value":{"id":7},"statusCode":201,"location":"/gifts/7"}
+GET /bare/nolist       -> 200 {"value":{"listId":"L1"},"statusCode":404}
+GET /bare/price        -> 200 {"value":{"max":50},"statusCode":422}
+GET /bare/dup          -> 200 {"value":{"name":"Lego"},"statusCode":409}
+GET /bare/default      -> 500
+GET /union/added       -> 201 {"id":7}
+GET /union/same        -> 200 {"id":7}
+GET /union/queued      -> 202 {"position":1}
+GET /union/invalid     -> 400 {"field":"MinimumAge"}
+GET /union/nolist      -> 404 {"listId":"L1"}
+GET /union/price       -> 422 {"max":50}
+GET /union/dup         -> 409 {"name":"Lego"}
+GET /union/default     -> 500
+OpenAPI /iresult
+  200 no content, no schema
+OpenAPI /produces
+  201 application/json {"$ref":"#/components/schemas/GiftAdded"}
+  404 application/json {"$ref":"#/components/schemas/ListNotFound"}
+  409 application/json {"$ref":"#/components/schemas/AlreadyOnList"}
+  422 application/problem+json {"$ref":"#/components/schemas/ProblemDetails"}
+OpenAPI /results
+  201 application/json {"$ref":"#/components/schemas/GiftAdded"}
+  404 application/json {"$ref":"#/components/schemas/ListNotFound"}
+  409 application/json {"$ref":"#/components/schemas/AlreadyOnList"}
+  422 application/json {"$ref":"#/components/schemas/PriceTooHigh"}
+OpenAPI /problem
+  201 application/json {"$ref":"#/components/schemas/GiftAdded"}
+  404 application/json {"$ref":"#/components/schemas/ListNotFound"}
+OpenAPI /bare
+  200 application/json {"$ref":"#/components/schemas/BareHttp"}
+OpenAPI /union
+  200 application/json {"$ref":"#/components/schemas/GiftAdded"}
+  201 application/json {"$ref":"#/components/schemas/GiftAdded"}
+  202 application/json {"$ref":"#/components/schemas/Queued"}
+  400 application/json {"$ref":"#/components/schemas/Invalid"}
+  404 application/json {"$ref":"#/components/schemas/ListNotFound"}
+  409 application/json {"$ref":"#/components/schemas/AlreadyOnList"}
+  422 application/json {"$ref":"#/components/schemas/PriceTooHigh"}
+
+$ dotnet build --no-incremental -p:DefineConstants=<name>
+SEVEN_RESULTS:
+  error CS0305: Using the generic type 'Results<TResult1, TResult2, TResult3, TResult4, TResult5, TResult6>' requires 6 type arguments
+NO_RETURN_TYPE:
+  error CS1661: Cannot convert lambda expression to type 'RequestDelegate' because the parameter types do not match the delegate parameter types
+  error CS1678: Parameter 1 is declared as type 'string' but should be 'Microsoft.AspNetCore.Http.HttpContext'
+
+$ dotnet build --no-incremental -p:EnableRequestDelegateGenerator=true
+error CS0019: Operator '==' cannot be applied to operands of type 'GiftHttp' and '<null>'
+
+$ dotnet build --no-incremental -p:EnableRequestDelegateGenerator=true -p:DefineConstants=<name>   # then run; /union lines only
+STRUCT_CONTROL:
+  error CS0019: Operator '==' cannot be applied to operands of type 'PlainResult' and '<null>'
+WITH_OPERATOR: identical to the run above, all 59 lines
+AS_IRESULT:
+  GET /union/added       -> 201 {"id":7}
+  GET /union/same        -> 200 {"id":7}
+  GET /union/queued      -> 202 {"position":1}
+  GET /union/invalid     -> 400 {"field":"MinimumAge"}
+  GET /union/nolist      -> 404 {"listId":"L1"}
+  GET /union/price       -> 422 {"max":50}
+  GET /union/dup         -> 409 {"name":"Lego"}
+  GET /union/default     -> 500
+  OpenAPI /union
+    200 no content, no schema
+NULLABLE_RESULT (the reflection build prints the same):
+  GET /union/added       -> 200 {"value":{"id":7},"statusCode":201,"location":"/gifts/7"}
+  GET /union/same        -> 200 {"value":{"id":7},"statusCode":200}
+  GET /union/queued      -> 200 {"value":{"position":1},"statusCode":202,"location":"/queue/1"}
+  GET /union/invalid     -> 200 {"value":{"field":"MinimumAge"},"statusCode":400}
+  GET /union/nolist      -> 200 {"value":{"listId":"L1"},"statusCode":404}
+  GET /union/price       -> 200 {"value":{"max":50},"statusCode":422}
+  GET /union/dup         -> 200 {"value":{"name":"Lego"},"statusCode":409}
+  GET /union/default     -> 200 null
+  OpenAPI /union
+    200 application/json {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/GiftHttp"}]}

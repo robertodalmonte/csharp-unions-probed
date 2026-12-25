@@ -155,7 +155,13 @@ Not reported, because upstream already covers them:
 - the null-state rule, which is by design (dotnet/roslyn#85054);
 - union validation in Minimal APIs, fixed for RC 2 (dotnet/aspnetcore#68268, PR #68846); MVC
   validation is also verified fixed on GA, as recorded in the #64599 entry above;
+- a union of `IResult` cases returned from a Minimal API and serialized as a 200
+  (dotnet/aspnetcore#70454, open; page [05](05-aspnet-core.md), `QMapped`);
 - the `record class` provider overflow (dotnet/docs#55322).
+
+Found 2026-12-25 and not reported yet: the Request Delegate Generator emits `result == null` for a handler
+that returns a struct implementing `IResult`, a union or not, and the build fails with `CS0019`
+(page [05](05-aspnet-core.md), `QMapped`). No existing issue was found.
 
 ## Not compiled
 
